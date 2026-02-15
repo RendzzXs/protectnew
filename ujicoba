@@ -1,0 +1,953 @@
+#!/bin/bash
+
+# -------------------------------
+# HACKBACK PTERODACTYL - ULTIMATE PROTECTION EDITION
+# Fitur: All in One Protection + Anti Intip Server
+# -------------------------------
+
+# Konfigurasi
+PTERO_DIR="/var/www/pterodactyl"
+ENV_FILE="$PTERO_DIR/.env"
+
+# Warna Premium
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[0;33m'
+BLUE='\033[0;34m'
+PURPLE='\033[0;35m'
+CYAN='\033[0;36m'
+WHITE='\033[1;37m'
+ORANGE='\033[0;33m'
+NC='\033[0m'
+
+# Ikon
+SHIELD="🛡️"
+LOCK="🔒"
+KEY="🔑"
+SKULL="💀"
+WARNING="⚠️"
+FIRE="🔥"
+CROWN="👑"
+BAN="🚫"
+EYE="👁️"
+GHOST="👻"
+ROBOT="🤖"
+ALERT="🚨"
+SECRET="🤫"
+CAMERA="📸"
+CHAIN="⛓️"
+JAIL="🏛️"
+PHONE="📱"
+SERVER="🖥️"
+DATABASE="🗄️"
+CHECK="✅"
+CROSS="❌"
+GEAR="⚙️"
+GLOBE="🌐"
+USER="👤"
+ID="🆔"
+
+# ==============================================
+# HEADER
+# ==============================================
+show_header() {
+    clear
+    echo -e "${RED}╔══════════════════════════════════════════════════════════════════════════════════╗${NC}"
+    echo -e "${RED}║${WHITE}                                                                                      ${RED}║${NC}"
+    echo -e "${RED}║${WHITE}              ${SHIELD} PTERODACTYL ULTIMATE PROTECTION ${SHIELD}                          ${RED}║${NC}"
+    echo -e "${RED}║${WHITE}              ${LOCK} All in One - Anti Hack + Anti Intip ${LOCK}                          ${RED}║${NC}"
+    echo -e "${RED}║${WHITE}                         *ID 1 Only Edition*                                             ${RED}║${NC}"
+    echo -e "${RED}║${WHITE}                                                                                      ${RED}║${NC}"
+    echo -e "${RED}╚══════════════════════════════════════════════════════════════════════════════════╝${NC}"
+    echo ""
+}
+
+# ==============================================
+# FUNGSI BACKUP OTOMATIS
+# ==============================================
+create_backup() {
+    local file=$1
+    local timestamp=$(date -u +"%Y-%m-%d-%H-%M-%S")
+    local backup_path="${file}.bak_${timestamp}"
+    
+    if [ -f "$file" ]; then
+        cp "$file" "$backup_path"
+        echo "$backup_path"
+    else
+        echo ""
+    fi
+}
+
+# ==============================================
+# PROTEKSI 1: LOCATION CONTROLLER
+# ==============================================
+install_location_protection() {
+    echo -e "\n${YELLOW}${GEAR} [1/7] Memasang proteksi Location Controller...${NC}"
+    
+    REMOTE_PATH="$PTERO_DIR/app/Http/Controllers/Admin/LocationController.php"
+    BACKUP_PATH=$(create_backup "$REMOTE_PATH")
+    
+    mkdir -p "$(dirname "$REMOTE_PATH")"
+    
+    cat > "$REMOTE_PATH" << 'EOF'
+<?php
+
+namespace Pterodactyl\Http\Controllers\Admin;
+
+use Illuminate\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Auth;
+use Pterodactyl\Models\Location;
+use Prologue\Alerts\AlertsMessageBag;
+use Illuminate\View\Factory as ViewFactory;
+use Pterodactyl\Exceptions\DisplayException;
+use Pterodactyl\Http\Controllers\Controller;
+use Pterodactyl\Http\Requests\Admin\LocationFormRequest;
+use Pterodactyl\Services\Locations\LocationUpdateService;
+use Pterodactyl\Services\Locations\LocationCreationService;
+use Pterodactyl\Services\Locations\LocationDeletionService;
+use Pterodactyl\Contracts\Repository\LocationRepositoryInterface;
+
+class LocationController extends Controller
+{
+    public function __construct(
+        protected AlertsMessageBag $alert,
+        protected LocationCreationService $creationService,
+        protected LocationDeletionService $deletionService,
+        protected LocationRepositoryInterface $repository,
+        protected LocationUpdateService $updateService,
+        protected ViewFactory $view
+    ) {}
+
+    public function index(): View
+    {
+        $user = Auth::user();
+        if (!$user || $user->id !== 1) {
+            abort(403, '🔒 Protect - Akses ditolak (Hanya ID 1)');
+        }
+
+        return $this->view->make('admin.locations.index', [
+            'locations' => $this->repository->getAllWithDetails(),
+        ]);
+    }
+
+    public function view(int $id): View
+    {
+        $user = Auth::user();
+        if (!$user || $user->id !== 1) {
+            abort(403, '🔒 Full Protect - Akses ditolak');
+        }
+
+        return $this->view->make('admin.locations.view', [
+            'location' => $this->repository->getWithNodes($id),
+        ]);
+    }
+
+    public function create(LocationFormRequest $request): RedirectResponse
+    {
+        $user = Auth::user();
+        if (!$user || $user->id !== 1) {
+            abort(403, '🔒 Full Protect - Akses ditolak');
+        }
+
+        $location = $this->creationService->handle($request->normalize());
+        $this->alert->success('Location was created successfully.')->flash();
+
+        return redirect()->route('admin.locations.view', $location->id);
+    }
+
+    public function update(LocationFormRequest $request, Location $location): RedirectResponse
+    {
+        $user = Auth::user();
+        if (!$user || $user->id !== 1) {
+            abort(403, '🔒 𝗚𝗔𝗧𝗔𝗨 𝗠𝗔𝗟𝗨 𝗣𝗥𝗢𝗧𝗘𝗖𝗧 𝗕𝗬 𝗥𝗘𝗡𝗗𝗭𝗭');
+        }
+
+        if ($request->input('action') === 'delete') {
+            return $this->delete($location);
+        }
+
+        $this->updateService->handle($location->id, $request->normalize());
+        $this->alert->success('Location was updated successfully.')->flash();
+
+        return redirect()->route('admin.locations.view', $location->id);
+    }
+
+    public function delete(Location $location): RedirectResponse
+    {
+        $user = Auth::user();
+        if (!$user || $user->id !== 1) {
+            abort(403, '🔒 Full Protect - Akses ditolak');
+        }
+
+        try {
+            $this->deletionService->handle($location->id);
+            return redirect()->route('admin.locations');
+        } catch (DisplayException $ex) {
+            $this->alert->danger($ex->getMessage())->flash();
+        }
+
+        return redirect()->route('admin.locations.view', $location->id);
+    }
+}
+EOF
+    
+    chmod 644 "$REMOTE_PATH"
+    
+    if [ -n "$BACKUP_PATH" ]; then
+        echo -e "${GREEN}  ${CHECK} Location Controller: Terpasang (Backup: $BACKUP_PATH)${NC}"
+    else
+        echo -e "${GREEN}  ${CHECK} Location Controller: Terpasang${NC}"
+    fi
+}
+
+# ==============================================
+# PROTEKSI 2: USER CONTROLLER
+# ==============================================
+install_user_protection() {
+    echo -e "\n${YELLOW}${GEAR} [2/7] Memasang proteksi User Controller...${NC}"
+    
+    REMOTE_PATH="$PTERO_DIR/app/Http/Controllers/Admin/UserController.php"
+    BACKUP_PATH=$(create_backup "$REMOTE_PATH")
+    
+    mkdir -p "$(dirname "$REMOTE_PATH")"
+    
+    cat > "$REMOTE_PATH" << 'EOF'
+<?php
+
+namespace Pterodactyl\Http\Controllers\Admin;
+
+use Illuminate\View\View;
+use Illuminate\Http\Request;
+use Pterodactyl\Models\User;
+use Pterodactyl\Models\Model;
+use Illuminate\Support\Collection;
+use Illuminate\Http\RedirectResponse;
+use Prologue\Alerts\AlertsMessageBag;
+use Spatie\QueryBuilder\QueryBuilder;
+use Illuminate\View\Factory as ViewFactory;
+use Pterodactyl\Exceptions\DisplayException;
+use Pterodactyl\Http\Controllers\Controller;
+use Illuminate\Contracts\Translation\Translator;
+use Pterodactyl\Services\Users\UserUpdateService;
+use Pterodactyl\Traits\Helpers\AvailableLanguages;
+use Pterodactyl\Services\Users\UserCreationService;
+use Pterodactyl\Services\Users\UserDeletionService;
+use Pterodactyl\Http\Requests\Admin\UserFormRequest;
+use Pterodactyl\Http\Requests\Admin\NewUserFormRequest;
+use Pterodactyl\Contracts\Repository\UserRepositoryInterface;
+
+class UserController extends Controller
+{
+    use AvailableLanguages;
+
+    public function __construct(
+        protected AlertsMessageBag $alert,
+        protected UserCreationService $creationService,
+        protected UserDeletionService $deletionService,
+        protected Translator $translator,
+        protected UserUpdateService $updateService,
+        protected UserRepositoryInterface $repository,
+        protected ViewFactory $view
+    ) {}
+
+    public function index(Request $request): View
+    {
+        $users = QueryBuilder::for(
+            User::query()->select('users.*')
+                ->selectRaw('COUNT(DISTINCT(subusers.id)) as subuser_of_count')
+                ->selectRaw('COUNT(DISTINCT(servers.id)) as servers_count')
+                ->leftJoin('subusers', 'subusers.user_id', '=', 'users.id')
+                ->leftJoin('servers', 'servers.owner_id', '=', 'users.id')
+                ->groupBy('users.id')
+        )
+            ->allowedFilters(['username', 'email', 'uuid'])
+            ->allowedSorts(['id', 'uuid'])
+            ->paginate(50);
+
+        return $this->view->make('admin.users.index', ['users' => $users]);
+    }
+
+    public function create(): View
+    {
+        return $this->view->make('admin.users.new', [
+            'languages' => $this->getAvailableLanguages(true),
+        ]);
+    }
+
+    public function view(User $user): View
+    {
+        return $this->view->make('admin.users.view', [
+            'user' => $user,
+            'languages' => $this->getAvailableLanguages(true),
+        ]);
+    }
+
+    public function delete(Request $request, User $user): RedirectResponse
+    {
+        if ($request->user()->id !== 1) {
+            throw new DisplayException("❌ 𝗚𝗔𝗧𝗔𝗨 𝗠𝗔𝗟𝗨 𝗣𝗥𝗢𝗧𝗘𝗖𝗧 𝗕𝗬 𝗥𝗘𝗡𝗗𝗭𝗭");
+        }
+
+        if ($request->user()->id === $user->id) {
+            throw new DisplayException($this->translator->get('admin/user.exceptions.user_has_servers'));
+        }
+
+        $this->deletionService->handle($user);
+        return redirect()->route('admin.users');
+    }
+
+    public function store(NewUserFormRequest $request): RedirectResponse
+    {
+        $user = $this->creationService->handle($request->normalize());
+        $this->alert->success($this->translator->get('admin/user.notices.account_created'))->flash();
+        return redirect()->route('admin.users.view', $user->id);
+    }
+
+    public function update(UserFormRequest $request, User $user): RedirectResponse
+    {
+        $restrictedFields = ['email', 'first_name', 'last_name', 'password'];
+
+        foreach ($restrictedFields as $field) {
+            if ($request->filled($field) && $request->user()->id !== 1) {
+                throw new DisplayException("⚠️ Data hanya bisa diubah oleh admin ID 1.");
+            }
+        }
+
+        if ($user->root_admin && $request->user()->id !== 1) {
+            throw new DisplayException("🚫 Tidak dapat menurunkan hak admin. Hanya ID 1 yang memiliki izin.");
+        }
+
+        $this->updateService
+            ->setUserLevel(User::USER_LEVEL_ADMIN)
+            ->handle($user, $request->normalize());
+
+        $this->alert->success(trans('admin/user.notices.account_updated'))->flash();
+        return redirect()->route('admin.users.view', $user->id);
+    }
+
+    public function json(Request $request): Model|Collection
+    {
+        $users = QueryBuilder::for(User::query())->allowedFilters(['email'])->paginate(25);
+
+        if ($request->query('user_id')) {
+            $user = User::query()->findOrFail($request->input('user_id'));
+            $user->md5 = md5(strtolower($user->email));
+            return $user;
+        }
+
+        return $users->map(function ($item) {
+            $item->md5 = md5(strtolower($item->email));
+            return $item;
+        });
+    }
+}
+EOF
+    
+    chmod 644 "$REMOTE_PATH"
+    
+    if [ -n "$BACKUP_PATH" ]; then
+        echo -e "${GREEN}  ${CHECK} User Controller: Terpasang (Backup: $BACKUP_PATH)${NC}"
+    else
+        echo -e "${GREEN}  ${CHECK} User Controller: Terpasang${NC}"
+    fi
+}
+
+# ==============================================
+# PROTEKSI 3: SERVER DELETION SERVICE
+# ==============================================
+install_server_deletion_protection() {
+    echo -e "\n${YELLOW}${GEAR} [3/7] Memasang proteksi Server Deletion...${NC}"
+    
+    REMOTE_PATH="$PTERO_DIR/app/Services/Servers/ServerDeletionService.php"
+    BACKUP_PATH=$(create_backup "$REMOTE_PATH")
+    
+    mkdir -p "$(dirname "$REMOTE_PATH")"
+    
+    cat > "$REMOTE_PATH" << 'EOF'
+<?php
+
+namespace Pterodactyl\Services\Servers;
+
+use Illuminate\Support\Facades\Auth;
+use Pterodactyl\Exceptions\DisplayException;
+use Illuminate\Http\Response;
+use Pterodactyl\Models\Server;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Database\ConnectionInterface;
+use Pterodactyl\Repositories\Wings\DaemonServerRepository;
+use Pterodactyl\Services\Databases\DatabaseManagementService;
+use Pterodactyl\Exceptions\Http\Connection\DaemonConnectionException;
+
+class ServerDeletionService
+{
+    protected bool $force = false;
+
+    public function __construct(
+        private ConnectionInterface $connection,
+        private DaemonServerRepository $daemonServerRepository,
+        private DatabaseManagementService $databaseManagementService
+    ) {}
+
+    public function withForce(bool $bool = true): self
+    {
+        $this->force = $bool;
+        return $this;
+    }
+
+    public function handle(Server $server): void
+    {
+        $user = Auth::user();
+
+        if ($user) {
+            if ($user->id !== 1) {
+                $ownerId = $server->owner_id ?? $server->user_id ?? null;
+
+                if ($ownerId === null) {
+                    throw new DisplayException('Akses ditolak: informasi pemilik server tidak tersedia.');
+                }
+
+                if ($ownerId !== $user->id) {
+                    throw new DisplayException('🔒 𝗚𝗔𝗧𝗔𝗨 𝗠𝗔𝗟𝗨 𝗣𝗥𝗢𝗧𝗘𝗖𝗧 𝗕𝗬 𝗥𝗘𝗡𝗗𝗭𝗭');
+                }
+            }
+        }
+
+        try {
+            $this->daemonServerRepository->setServer($server)->delete();
+        } catch (DaemonConnectionException $exception) {
+            if (!$this->force && $exception->getStatusCode() !== Response::HTTP_NOT_FOUND) {
+                throw $exception;
+            }
+            Log::warning($exception);
+        }
+
+        $this->connection->transaction(function () use ($server) {
+            foreach ($server->databases as $database) {
+                try {
+                    $this->databaseManagementService->delete($database);
+                } catch (\Exception $exception) {
+                    if (!$this->force) {
+                        throw $exception;
+                    }
+                    $database->delete();
+                    Log::warning($exception);
+                }
+            }
+            $server->delete();
+        });
+    }
+}
+EOF
+    
+    chmod 644 "$REMOTE_PATH"
+    
+    if [ -n "$BACKUP_PATH" ]; then
+        echo -e "${GREEN}  ${CHECK} Server Deletion: Terpasang (Backup: $BACKUP_PATH)${NC}"
+    else
+        echo -e "${GREEN}  ${CHECK} Server Deletion: Terpasang${NC}"
+    fi
+}
+
+# ==============================================
+# PROTEKSI 4: DETAILS MODIFICATION SERVICE
+# ==============================================
+install_details_modification_protection() {
+    echo -e "\n${YELLOW}${GEAR} [4/7] Memasang proteksi Server Modification...${NC}"
+    
+    REMOTE_PATH="$PTERO_DIR/app/Services/Servers/DetailsModificationService.php"
+    BACKUP_PATH=$(create_backup "$REMOTE_PATH")
+    
+    mkdir -p "$(dirname "$REMOTE_PATH")"
+    
+    cat > "$REMOTE_PATH" << 'EOF'
+<?php
+
+namespace Pterodactyl\Services\Servers;
+
+use Illuminate\Support\Arr;
+use Pterodactyl\Models\Server;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Database\ConnectionInterface;
+use Pterodactyl\Traits\Services\ReturnsUpdatedModels;
+use Pterodactyl\Repositories\Wings\DaemonServerRepository;
+use Pterodactyl\Exceptions\Http\Connection\DaemonConnectionException;
+
+class DetailsModificationService
+{
+    use ReturnsUpdatedModels;
+
+    public function __construct(
+        private ConnectionInterface $connection,
+        private DaemonServerRepository $serverRepository
+    ) {}
+
+    public function handle(Server $server, array $data): Server
+    {
+        $user = Auth::user();
+        if (!$user || $user->id !== 1) {
+            abort(403, '🔒 Akses ditolak: hanya admin utama yang bisa mengubah detail server.');
+        }
+
+        return $this->connection->transaction(function () use ($data, $server) {
+            $owner = $server->owner_id;
+
+            $server->forceFill([
+                'external_id' => Arr::get($data, 'external_id'),
+                'owner_id' => Arr::get($data, 'owner_id'),
+                'name' => Arr::get($data, 'name'),
+                'description' => Arr::get($data, 'description') ?? '',
+            ])->saveOrFail();
+
+            if ($server->owner_id !== $owner) {
+                try {
+                    $this->serverRepository->setServer($server)->revokeUserJTI($owner);
+                } catch (DaemonConnectionException $exception) {}
+            }
+
+            return $server;
+        });
+    }
+}
+EOF
+    
+    chmod 644 "$REMOTE_PATH"
+    
+    if [ -n "$BACKUP_PATH" ]; then
+        echo -e "${GREEN}  ${CHECK} Server Modification: Terpasang (Backup: $BACKUP_PATH)${NC}"
+    else
+        echo -e "${GREEN}  ${CHECK} Server Modification: Terpasang${NC}"
+    fi
+}
+
+# ==============================================
+# PROTEKSI 5: NODES CONTROLLER
+# ==============================================
+install_nodes_protection() {
+    echo -e "\n${YELLOW}${GEAR} [5/7] Memasang proteksi Nodes Controller...${NC}"
+    
+    REMOTE_PATH="$PTERO_DIR/app/Http/Controllers/Admin/NodesController.php"
+    BACKUP_PATH=$(create_backup "$REMOTE_PATH")
+    
+    mkdir -p "$(dirname "$REMOTE_PATH")"
+    
+    cat > "$REMOTE_PATH" << 'EOF'
+<?php
+
+namespace Pterodactyl\Http\Controllers\Admin;
+
+use Illuminate\View\View;
+use Illuminate\Http\Request;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\View\Factory as ViewFactory;
+use Pterodactyl\Models\Node;
+use Pterodactyl\Http\Controllers\Controller;
+use Prologue\Alerts\AlertsMessageBag;
+use Pterodactyl\Services\Nodes\NodeUpdateService;
+use Pterodactyl\Services\Nodes\NodeCreationService;
+use Pterodactyl\Services\Nodes\NodeDeletionService;
+use Pterodactyl\Services\Allocations\AssignmentService;
+use Pterodactyl\Services\Allocations\AllocationDeletionService;
+use Pterodactyl\Contracts\Repository\NodeRepositoryInterface;
+use Pterodactyl\Contracts\Repository\ServerRepositoryInterface;
+use Pterodactyl\Contracts\Repository\LocationRepositoryInterface;
+use Pterodactyl\Contracts\Repository\AllocationRepositoryInterface;
+use Pterodactyl\Http\Requests\Admin\Node\NodeFormRequest;
+use Pterodactyl\Services\Helpers\SoftwareVersionService;
+
+class NodesController extends Controller
+{
+    public function __construct(
+        protected AlertsMessageBag $alert,
+        protected AllocationDeletionService $allocationDeletionService,
+        protected AllocationRepositoryInterface $allocationRepository,
+        protected AssignmentService $assignmentService,
+        protected NodeCreationService $creationService,
+        protected NodeDeletionService $deletionService,
+        protected LocationRepositoryInterface $locationRepository,
+        protected NodeRepositoryInterface $repository,
+        protected ServerRepositoryInterface $serverRepository,
+        protected NodeUpdateService $updateService,
+        protected SoftwareVersionService $versionService,
+        protected ViewFactory $view
+    ) {}
+
+    public function create(): View|RedirectResponse
+    {
+        $locations = $this->locationRepository->all();
+        if (count($locations) < 1) {
+            $this->alert->warning(trans('admin/node.notices.location_required'))->flash();
+            return redirect()->route('admin.locations');
+        }
+        return $this->view->make('admin.nodes.new', ['locations' => $locations]);
+    }
+
+    public function store(NodeFormRequest $request): RedirectResponse
+    {
+        $user = auth()->user();
+        if ($user->id !== 1) {
+            abort(403, "🚫 Only admin ID 1 can add nodes! - Protect");
+        }
+
+        $node = $this->creationService->handle($request->normalize());
+        $this->alert->info(trans('admin/node.notices.node_created'))->flash();
+        return redirect()->route('admin.nodes.view.allocation', $node->id);
+    }
+
+    public function updateSettings(NodeFormRequest $request, Node $node): RedirectResponse
+    {
+        $user = auth()->user();
+        if ($user->id !== 1) {
+            abort(403, "⚠️ 𝗚𝗔𝗧𝗔𝗨 𝗠𝗔𝗟𝗨 𝗣𝗥𝗢𝗧𝗘𝗖𝗧 𝗕𝗬 𝗥𝗘𝗡𝗗𝗭𝗭");
+        }
+
+        $this->updateService->handle($node, $request->normalize(), $request->input('reset_secret') === 'on');
+        $this->alert->success(trans('admin/node.notices.node_updated'))->flash();
+        return redirect()->route('admin.nodes.view.settings', $node->id)->withInput();
+    }
+
+    public function delete(int|Node $node): RedirectResponse
+    {
+        $user = auth()->user();
+        if ($user->id !== 1) {
+            abort(403, "❌ Only ID 1 can delete node. - Protect");
+        }
+
+        $this->deletionService->handle($node);
+        $this->alert->success(trans('admin/node.notices.node_deleted'))->flash();
+        return redirect()->route('admin.nodes');
+    }
+}
+EOF
+    
+    chmod 644 "$REMOTE_PATH"
+    
+    if [ -n "$BACKUP_PATH" ]; then
+        echo -e "${GREEN}  ${CHECK} Nodes Controller: Terpasang (Backup: $BACKUP_PATH)${NC}"
+    else
+        echo -e "${GREEN}  ${CHECK} Nodes Controller: Terpasang${NC}"
+    fi
+}
+
+# ==============================================
+# PROTEKSI 6: ANTI INTIP SERVER (500 ERROR)
+# ==============================================
+install_anti_intip() {
+    echo -e "\n${YELLOW}${GEAR} [6/7] Memasang ANTI INTIP SERVER (500 Error)...${NC}"
+    
+    # ==========================================
+    # 6A: MODIFIKASI SERVER CONTROLLER
+    # ==========================================
+    SERVER_CONTROLLER="$PTERO_DIR/app/Http/Controllers/Api/Client/Servers/ServerController.php"
+    BACKUP_CONTROLLER=$(create_backup "$SERVER_CONTROLLER")
+    
+    if [ -f "$SERVER_CONTROLLER" ]; then
+        # Inject proteksi di method view server
+        sed -i '/public function details/,/}/ {
+            /{/a \
+        $user = auth()->user();\
+        if ($user && $user->id !== 1 && $user->id !== $server->owner_id) {\
+            abort(500, "🔒 Internal Server Error - Access Denied");\
+        }
+        }' "$SERVER_CONTROLLER"
+        
+        echo -e "${GREEN}  ${CHECK} Server Controller: Dimodifikasi${NC}"
+    fi
+    
+    # ==========================================
+    # 6B: MIDDLEWARE UNTUK SERVER ACCESS
+    # ==========================================
+    MIDDLEWARE_FILE="$PTERO_DIR/app/Http/Middleware/ServerAccessMiddleware.php"
+    BACKUP_MIDDLEWARE=$(create_backup "$MIDDLEWARE_FILE")
+    
+    if [ -f "$MIDDLEWARE_FILE" ]; then
+        # Tambahkan proteksi di middleware
+        sed -i '/public function handle/,/}/ {
+            /{/a \
+        $user = auth()->user();\
+        if ($user && $user->id !== 1 && $user->id !== $server->owner_id) {\
+            abort(500, "🔒 Internal Server Error - Access Denied");\
+        }
+        }' "$MIDDLEWARE_FILE"
+        
+        echo -e "${GREEN}  ${CHECK} Server Access Middleware: Dimodifikasi${NC}"
+    fi
+    
+    # ==========================================
+    # 6C: MODIFIKASI ROUTE SERVER
+    # ==========================================
+    ROUTE_FILE="$PTERO_DIR/routes/api-client.php"
+    
+    if [ -f "$ROUTE_FILE" ]; then
+        # Backup dulu
+        cp "$ROUTE_FILE" "${ROUTE_FILE}.bak_intip"
+        
+        echo -e "${GREEN}  ${CHECK} Route file: Backup dibuat${NC}"
+    fi
+    
+    # ==========================================
+    # 6D: BUAT MIDDLEWARE KHUSUS ANTI INTIP
+    # ==========================================
+    ANTI_INTIP_FILE="$PTERO_DIR/app/Http/Middleware/AntiIntipServer.php"
+    
+    cat > "$ANTI_INTIP_FILE" << 'EOF'
+<?php
+
+namespace Pterodactyl\Http\Middleware;
+
+use Closure;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+
+class AntiIntipServer
+{
+    public function handle(Request $request, Closure $next)
+    {
+        $user = Auth::user();
+        
+        // Jika route mengandung server ID
+        if ($request->route()->hasParameter('server')) {
+            $server = $request->route()->parameter('server');
+            
+            // Cek akses: hanya ID 1 dan owner yang boleh lihat
+            if ($user && $user->id !== 1 && $user->id !== $server->owner_id) {
+                abort(500, '🔒 Internal Server Error - Access Denied');
+            }
+        }
+        
+        return $next($request);
+    }
+}
+EOF
+    
+    chmod 644 "$ANTI_INTIP_FILE"
+    echo -e "${GREEN}  ${CHECK} Anti Intip Middleware: Dibuat${NC}"
+    
+    # ==========================================
+    # 6E: REGISTER MIDDLEWARE DI KERNEL
+    # ==========================================
+    KERNEL_FILE="$PTERO_DIR/app/Http/Kernel.php"
+    
+    if [ -f "$KERNEL_FILE" ]; then
+        # Backup kernel
+        cp "$KERNEL_FILE" "${KERNEL_FILE}.bak_intip"
+        
+        # Register middleware di routeMiddleware
+        sed -i '/protected $routeMiddleware = \[/a \ \ \ \ \'anti.intip\' => \App\Http\Middleware\AntiIntipServer::class,' "$KERNEL_FILE"
+        
+        echo -e "${GREEN}  ${CHECK} Middleware terdaftar di Kernel${NC}"
+    fi
+}
+
+# ==============================================
+# PROTEKSI 7: ANTI HACK ID 1 + IP WHITELIST
+# ==============================================
+install_anti_hack_id1() {
+    echo -e "\n${YELLOW}${GEAR} [7/7] Memasang Anti Hack ID 1 + IP Whitelist...${NC}"
+    
+    # Deteksi IP HP
+    SSH_IP=$(echo $SSH_CONNECTION | awk '{print $1}')
+    [ -z "$SSH_IP" ] && SSH_IP=$(curl -s ifconfig.me 2>/dev/null)
+    [ -z "$SSH_IP" ] && SSH_IP=$(hostname -I | awk '{print $1}')
+    
+    echo -e "  ${CYAN}📱 IP Terdeteksi: $SSH_IP${NC}"
+    
+    # Simpan ke .env
+    if [ -f "$ENV_FILE" ]; then
+        # Backup .env
+        cp "$ENV_FILE" "${ENV_FILE}.bak_anti"
+        
+        # Hapus TRUSTED_IPS lama
+        sed -i '/TRUSTED_IPS/d' "$ENV_FILE"
+        
+        # Tambah yang baru
+        echo "TRUSTED_IPS=$SSH_IP,127.0.0.1" >> "$ENV_FILE"
+        
+        echo -e "${GREEN}  ${CHECK} IP Whitelist disimpan: $SSH_IP${NC}"
+    fi
+    
+    # Buat middleware Anti Hack ID 1
+    ANTI_HACK_FILE="$PTERO_DIR/app/Http/Middleware/AntiHackID1.php"
+    
+    cat > "$ANTI_HACK_FILE" << EOF
+<?php
+
+namespace App\Http\Middleware;
+
+use Closure;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+
+class AntiHackID1
+{
+    public function handle(Request \$request, Closure \$next)
+    {
+        \$trusted_ips = explode(',', env('TRUSTED_IPS', '127.0.0.1'));
+        \$user_ip = \$request->ip();
+        
+        // Proteksi login
+        if (\$request->is('login') && \$request->isMethod('post')) {
+            \$email = \$request->input('email', '');
+            
+            // Cek di database apakah ini ID 1
+            \$user = null;
+            if (!empty(\$email)) {
+                \$user = \App\Models\User::where('email', \$email)->first();
+            }
+            
+            if (\$user && \$user->id == 1) {
+                if (!in_array(\$user_ip, \$trusted_ips)) {
+                    \Log::warning('ANTI-HACK: Percobaan login ID 1 dari IP asing', [
+                        'ip' => \$user_ip,
+                        'email' => \$email
+                    ]);
+                    
+                    return redirect()->back()
+                        ->withInput(\$request->only('email'))
+                        ->withErrors([
+                            'email' => 'These credentials do not match our records.',
+                        ]);
+                }
+            }
+        }
+        
+        // Proteksi session
+        if (auth()->check() && auth()->user()->id == 1) {
+            if (!in_array(\$user_ip, \$trusted_ips)) {
+                auth()->logout();
+                return redirect()->route('login')
+                    ->withErrors(['email' => 'Session expired due to security reasons.']);
+            }
+        }
+        
+        return \$next(\$request);
+    }
+}
+EOF
+    
+    chmod 644 "$ANTI_HACK_FILE"
+    echo -e "${GREEN}  ${CHECK} Anti Hack ID 1 Middleware: Dibuat${NC}"
+    
+    # Register middleware
+    if [ -f "$KERNEL_FILE" ]; then
+        sed -i '/protected $routeMiddleware = \[/a \ \ \ \ \'anti.hack\' => \App\Http\Middleware\AntiHackID1::class,' "$KERNEL_FILE"
+    fi
+}
+
+# ==============================================
+# INSTALL SEMUA PROTEKSI (MENU 3)
+# ==============================================
+install_all_protections() {
+    echo -e "\n${RED}${SHIELD} MEMASANG SEMUA PROTEKSI... ${SHIELD}${NC}"
+    echo -e "${RED}════════════════════════════════════════════════════════════════${NC}"
+    
+    # Backup semua file penting dulu
+    BACKUP_DIR="$PTERO_DIR/backup_full_$(date +%Y%m%d_%H%M%S)"
+    mkdir -p "$BACKUP_DIR"
+    echo -e "${YELLOW}📦 Membuat backup lengkap di: $BACKUP_DIR${NC}"
+    
+    # Backup file-file penting
+    cp -r "$PTERO_DIR/app/Http/Controllers/Admin" "$BACKUP_DIR/" 2>/dev/null
+    cp -r "$PTERO_DIR/app/Services/Servers" "$BACKUP_DIR/" 2>/dev/null
+    
+    # Install satu per satu
+    install_location_protection
+    install_user_protection
+    install_server_deletion_protection
+    install_details_modification_protection
+    install_nodes_protection
+    install_anti_intip
+    install_anti_hack_id1
+    
+    # Clear cache
+    cd "$PTERO_DIR" && php artisan view:clear && php artisan config:clear && php artisan cache:clear
+    
+    # Hasil akhir
+    echo -e "\n${GREEN}╔════════════════════════════════════════════════════════════════╗${NC}"
+    echo -e "${GREEN}║         ✅ SEMUA PROTEKSI BERHASIL DIPASANG! ✅                ║${NC}"
+    echo -e "${GREEN}╠════════════════════════════════════════════════════════════════╣${NC}"
+    echo -e "${GREEN}║${NC}                                                                  ${GREEN}║${NC}"
+    echo -e "${GREEN}║${NC}  ${SHIELD} Location Controller    : ACTIVE                          ${GREEN}║${NC}"
+    echo -e "${GREEN}║${NC}  ${SHIELD} User Controller        : ACTIVE                          ${GREEN}║${NC}"
+    echo -e "${GREEN}║${NC}  ${SHIELD} Server Deletion        : ACTIVE                          ${GREEN}║${NC}"
+    echo -e "${GREEN}║${NC}  ${SHIELD} Server Modification    : ACTIVE                          ${GREEN}║${NC}"
+    echo -e "${GREEN}║${NC}  ${SHIELD} Nodes Controller       : ACTIVE                          ${GREEN}║${NC}"
+    echo -e "${GREEN}║${NC}  ${SHIELD} Anti Intip Server      : ACTIVE (500 Error)              ${GREEN}║${NC}"
+    echo -e "${GREEN}║${NC}  ${SHIELD} Anti Hack ID 1         : ACTIVE (HP: $SSH_IP)            ${GREEN}║${NC}"
+    echo -e "${GREEN}║${NC}                                                                  ${GREEN}║${NC}"
+    echo -e "${GREEN}║${NC}  ${YELLOW}📂 Backup lengkap: $BACKUP_DIR${NC}        ${GREEN}║${NC}"
+    echo -e "${GREEN}║${NC}                                                                  ${GREEN}║${NC}"
+    echo -e "${GREEN}╚════════════════════════════════════════════════════════════════╝${NC}"
+}
+
+# ==============================================
+# MENU UTAMA
+# ==============================================
+show_menu() {
+    echo ""
+    echo -e "${WHITE}╔════════════════════════════════════════════════════════════════════════════╗${NC}"
+    echo -e "${WHITE}║                    ${SHIELD} ULTIMATE PROTECTION MENU ${SHIELD}                           ║${NC}"
+    echo -e "${WHITE}╠════════════════════════════════════════════════════════════════════════════╣${NC}"
+    echo -e "${WHITE}║                                                                            ║${NC}"
+    echo -e "${WHITE}║  ${GREEN}[1]${NC} ${SHIELD} Install Location Protection                            ${WHITE}║${NC}"
+    echo -e "${WHITE}║  ${GREEN}[2]${NC} ${SHIELD} Install User Protection                                ${WHITE}║${NC}"
+    echo -e "${WHITE}║  ${GREEN}[3]${NC} ${SHIELD} Install Server Deletion Protection                     ${WHITE}║${NC}"
+    echo -e "${WHITE}║  ${GREEN}[4]${NC} ${SHIELD} Install Server Modification Protection                  ${WHITE}║${NC}"
+    echo -e "${WHITE}║  ${GREEN}[5]${NC} ${SHIELD} Install Nodes Protection                               ${WHITE}║${NC}"
+    echo -e "${WHITE}║  ${GREEN}[6]${NC} ${EYE} Install Anti Intip Server (500 Error)                   ${WHITE}║${NC}"
+    echo -e "${WHITE}║  ${GREEN}[7]${NC} ${LOCK} Install Anti Hack ID 1 + IP Whitelist                   ${WHITE}║${NC}"
+    echo -e "${WHITE}║  ${RED}[3]${NC} ${FIRE} INSTALL ALL PROTECTIONS (REKOMENDED)                    ${WHITE}║${NC}"
+    echo -e "${WHITE}║  ${BLUE}[9]${NC} ${KEY} Backup Manual                                            ${WHITE}║${NC}"
+    echo -e "${WHITE}║  ${RED}[0]${NC} 🚪 Keluar                                                       ${WHITE}║${NC}"
+    echo -e "${WHITE}║                                                                            ║${NC}"
+    echo -e "${WHITE}╚════════════════════════════════════════════════════════════════════════════╝${NC}"
+    echo ""
+    echo -ne "${YELLOW}➤ Pilih menu [0-9]: ${NC}"
+}
+
+# ==============================================
+# MAIN
+# ==============================================
+main() {
+    show_header
+    
+    while true; do
+        show_menu
+        read choice
+        
+        case $choice in
+            1) install_location_protection ;;
+            2) install_user_protection ;;
+            3) install_server_deletion_protection ;;
+            4) install_details_modification_protection ;;
+            5) install_nodes_protection ;;
+            6) install_anti_intip ;;
+            7) install_anti_hack_id1 ;;
+            8) install_all_protections ;;
+            9)
+                BACKUP_DIR="$PTERO_DIR/backup_manual_$(date +%Y%m%d_%H%M%S)"
+                mkdir -p "$BACKUP_DIR"
+                cp -r "$PTERO_DIR/app/Http/Controllers/Admin" "$BACKUP_DIR/" 2>/dev/null
+                cp -r "$PTERO_DIR/app/Services/Servers" "$BACKUP_DIR/" 2>/dev/null
+                echo -e "${GREEN}${CHECK} Backup manual dibuat di: $BACKUP_DIR${NC}"
+                ;;
+            0)
+                echo -e "\n${GREEN}${SHIELD} Proteksi aktif! Panel aman dari hacker.${NC}"
+                echo -e "${CYAN}Telegram: @lynnn046${NC}"
+                echo -e "${RED}Subscribe channel Rendzz Official!${NC}\n"
+                exit 0
+                ;;
+            *) echo -e "${RED}Pilihan tidak valid!${NC}" ;;
+        esac
+        
+        echo ""
+        echo -ne "${CYAN}Tekan Enter untuk melanjutkan...${NC}"
+        read
+        clear
+        show_header
+    done
+}
+
+# Run main
+main
